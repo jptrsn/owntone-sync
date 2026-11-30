@@ -2,11 +2,6 @@
 
 > **Currently open (newest first):**
 >
-> - 2026-11-28 — external PLAY from the restored **ready-at-tail** state is
->   consumed by the completion-heal; a second press is needed to start
->   playback (GitHub #25; found in the 2026-11-28/29 host pass, distinct from
->   #11's undelivered-key signature and from closed #21 — the key IS delivered,
->   it just doesn't play on the first press).
 > - 2026-10-15 — `SyncScreen.dispose` does an ancestor lookup
 >   (`context.read<SyncProvider>()`) on a deactivated element — a debug-only
 >   FlutterError at tree finalization, first surfaced by the widget-test
@@ -69,10 +64,29 @@ mechanism, and the maintainer accepted that as sufficient to close
 package owning the media-button session while `[BTKEY]` stays silent ⇒
 null-listener class bug — check the patch survived any rebase).
 
-## 2026-11-28 — OPEN: external PLAY from restored ready-at-tail state is consumed by the completion-heal (GitHub #25)
+## 2026-11-28 — CLOSED (merged 2026-11-30, PR #27 `e7f3ee3`): external PLAY from restored ready-at-tail state is consumed by the completion-heal (GitHub #25)
 
 Found by the 2026-11-28/29 host pass (Pixel 6 + ESP32 CarHarness, v0.3.4 (23)
 debug `develop@a632d3c`) while verifying the #21 fix. Filed as GitHub **#25**.
+
+**Resolution (2026-11-30).** Root cause: the `play()` override rewound only
+from `completed`; the restored `ready`-at-tail shape (position == duration)
+skipped the rewind, so the press started at the end, completed instantly, and
+the invariant-56 heal consumed it. Fix: the existing rewind condition
+widened to `ready`-at-tail (`duration != null && duration > 0 && position >=
+duration`, strict, no tolerance) — the funnel heal itself untouched
+(invariant 56, entry extended). T6 (+T7 resume control) drives `click(media)`
+from exactly the issue state; the fake platform gained ExoPlayer-faithful
+tail auto-complete making T6 mutation-sensitive (pre-fix red with
+`['play','pause']`). Supervised authorized-Pixel pass: D1 reproduced the
+two-press symptom verbatim pre-fix, D2 one press with the `proc=ready` BTKEY
+witness → PLAYING advancing, D3 completed-shape one-press regression intact.
+PR #27 round-1 APPROVE (0 blocker/major), merge `e7f3ee3`; evidence in
+`reports/25-ready-at-tail-heal-report.md`. **DISCLOSURE:** the real
+ESP32/AVRCP press row remains host-deferred (harness not connected during the
+run; substitutes = BTKEY-witnessed `cmd media_session dispatch` rows + T6).
+If a second press is ever needed again on a build containing `e7f3ee3`:
+reopen #25.
 
 **Symptom.** With the restored queue sitting at the tail in
 `processingState=ready` (position == length, not yet `completed`), the FIRST
