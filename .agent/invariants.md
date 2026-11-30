@@ -1531,6 +1531,14 @@ earlier unrequested probe; killing that trigger subsumes the complaint. The
 presentation gate fixes every network shape — the classifier is not the
 right knob (invariants 39/40 stay as they are).
 
+**RESOLVED CONCERN (host pass 2026-11-29):** drawer "Sync now" is NOT one of
+the raising sites. It routes through the WorkManager worker (Kotlin OkHttp;
+~20 s failure cycle against a blackhole host), which produces no Dart
+`(state: …)` classification line and never writes the gate — witnessed on the
+Pixel with the server URL pointed at a blackhole. Only the three Dart
+`fetchPlaylists(userInitiated: true)` action sites raise the four surfaces.
+Do not add worker-completion events as gate writers.
+
 **BREAKS IF UNDONE:** rendering any red surface while the gate is off
 re-arms the original complaint — the contract is *silent until asked*;
 reverting the failure path to a sticky OR (or defaulting `userInitiated` to

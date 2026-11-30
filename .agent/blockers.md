@@ -2,6 +2,11 @@
 
 > **Currently open (newest first):**
 >
+> - 2026-11-28 — external PLAY from the restored **ready-at-tail** state is
+>   consumed by the completion-heal; a second press is needed to start
+>   playback (GitHub #25; found in the 2026-11-28/29 host pass, distinct from
+>   #11's undelivered-key signature and from closed #21 — the key IS delivered,
+>   it just doesn't play on the first press).
 > - 2026-10-15 — `SyncScreen.dispose` does an ancestor lookup
 >   (`context.read<SyncProvider>()`) on a deactivated element — a debug-only
 >   FlutterError at tree finalization, first surfaced by the widget-test
@@ -43,6 +48,42 @@
 > present in released `main`) was fixed and device-verified on 2026-10-03.
 > Everything dated 2026-09 is resolved; the 2026-10-02 star-rendering entry is a
 > struck misobservation, not a defect.
+
+---
+
+## 2026-11-28 — OPEN: external PLAY from restored ready-at-tail state is consumed by the completion-heal (GitHub #25)
+
+Found by the 2026-11-28/29 host pass (Pixel 6 + ESP32 CarHarness, v0.3.4 (23)
+debug `develop@a632d3c`) while verifying the #21 fix. Filed as GitHub **#25**.
+
+**Symptom.** With the restored queue sitting at the tail in
+`processingState=ready` (position == length, not yet `completed`), the FIRST
+AVRCP PLAY press is consumed by the completion-heal: the BTKEY arrives, the
+heal runs, and the session stays paused. The second press plays. One wasted
+press on the lockscreen.
+
+**Witnesses (verbatim; full OBSERVED rows in
+`.agent/reports/host-pass-2026-11-28-report.md` § PHASE H-21 and GitHub #25):**
+press 1 → `[BTKEY] click(media) playing=false proc=AudioProcessingState.ready
+idx=33` → `dumpsys media_session` afterwards `state.playback.state=2
+(PAUSED), position=230437` (track length 230426 — at tail), nothing audible;
+press 2 → `[BTKEY] click(media) playing=false
+proc=AudioProcessingState.completed idx=33` → `PLAYING(3)` advancing (2894).
+By contrast, from the `completed` tail shape ONE press resumes from the top
+(H1 of the same pass). The shape varied between restore cycles; only the
+`ready` variant exhibits this.
+
+**Why the tests missed it.** `test/end_of_queue_projection_test.dart` T3
+drives `click(media)` from `completed`; T5 pins the restore projection as
+paused. No test drives the click from a restored `ready`-at-tail state.
+
+**Expected (player-ux-spec A6):** a single PLAY from the tail starts
+playback — heal and play within the one press.
+
+**Not this bug (do not conflate):** #11 is the key never reaching the
+handler (zero BTKEY); #21 was the stale-PLAYING projection (closed
+2026-11-29 — relaunch symptom does not reproduce post-fix). Full OBSERVED
+rows: `.agent/reports/host-pass-2026-11-28-report.md` § PHASE H-21 FINDING.
 
 ---
 
