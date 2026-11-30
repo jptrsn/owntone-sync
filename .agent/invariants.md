@@ -2018,7 +2018,8 @@ commands being ignored after AudioService is recreated on Android". Check:
 `gh api repos/ryanheise/audio_service/releases/latest --jq .tag_name` (a tag
 newer than `audio_service-v0.18.19`) — then delete the override,
 `third_party/audio_service/`, and the guard, and upgrade normally. The
-maintainer's GitHub account tracks #1176/#1177 for this trigger.
+No upstream subscription is needed — the release-tag check above is the
+self-detecting mechanism (maintainer's call, 2026-11-30).
 
 **RESOLVED CONCERN (2026-11-29):** why vendoring over a `git:` override —
 PR #1177 targets upstream's `minor` branch (carries other unreleased

@@ -219,3 +219,13 @@ AudioService.init(audioHandlerInterface);`) and the after-`super.onCreate()`
 ordering; the three new tamperings were run RED and restored GREEN in the
 scratch copy. Two PR-body corrections applied (record-row heal-press claim
 aligned to this report's witness; void-trial count 3→4).
+
+## Closure (2026-11-30)
+
+PR #26 merged to `develop` as `6ab75cb`; #11 closed the same day with the
+DISCLOSURE above carried into the closure comment. The "stays OPEN" language
+in the Verdict section and in the plan reflects the state at writing; the
+maintainer then accepted the bench evidence (mechanism reproduced pre-fix,
+every shape witnessed post-fix, guard + review-verified vendored copy) as
+sufficient to close despite the unproven natural field trigger. The
+reopen trigger and discriminator live in `blockers.md`.

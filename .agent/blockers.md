@@ -2,14 +2,6 @@
 
 > **Currently open (newest first):**
 >
-> - 2026-11-29 — GitHub #11 (car head-unit keys silently dropped) is
->   **root-caused** (null `AudioService.listener` after in-process service
->   re-creation — upstream ryanheise/audio_service#1176) and **fixed on
->   branch `fix/issue-11-audio-service-reattach`** (vendored
->   `third_party/audio_service/` + PR #1177's two-line patch, invariant 59).
->   #11 stays OPEN: field trigger unproven; closes only after the
->   maintainer drives a patched build in the car, including the morning
->   after an overnight sync.
 > - 2026-11-28 — external PLAY from the restored **ready-at-tail** state is
 >   consumed by the completion-heal; a second press is needed to start
 >   playback (GitHub #25; found in the 2026-11-28/29 host pass, distinct from
@@ -58,6 +50,24 @@
 > struck misobservation, not a defect.
 
 ---
+
+## 2026-11-29 — CLOSED (merged 2026-11-30, PR #26 `6ab75cb`): car head-unit keys silently dropped (GitHub #11)
+
+Root-caused to the null `AudioService.listener` after in-process service
+re-creation (upstream ryanheise/audio_service#1176); fixed by vendoring
+`third_party/audio_service/` (0.18.19 + PR #1177's two-line patch,
+invariant 59) after reproducing the failure pre-fix (Repro A 3/3, Repro B,
+2nd `MainActivity`, dead notification buttons) and witnessing every shape
+deliver post-fix, debug + release. Evidence:
+`reports/issue-11-reattach-fix-report.md`; closure comment on #11.
+
+**DISCLOSURE:** the natural *field* trigger (what re-created the service in
+real car usage) was never identified or induced — the bench reproduced the
+mechanism, and the maintainer accepted that as sufficient to close
+(2026-11-30). If keys drop again in the car on a build containing
+`6ab75cb`: reopen, and first run the invariant-55 discriminator (our
+package owning the media-button session while `[BTKEY]` stays silent ⇒
+null-listener class bug — check the patch survived any rebase).
 
 ## 2026-11-28 — OPEN: external PLAY from restored ready-at-tail state is consumed by the completion-heal (GitHub #25)
 
