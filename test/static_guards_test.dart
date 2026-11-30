@@ -187,13 +187,23 @@ void main() {
       'audioservice/AudioService.java',
     ).readAsStringSync();
     final onCreate = service.substring(service.indexOf('public void onCreate()'));
+    final onCreateBody = onCreate.substring(0, onCreate.indexOf('\n    }') + 5);
     expect(
       RegExp(r'^\s*AudioServicePlugin\.reattachHandler\(\);$', multiLine: true)
-          .hasMatch(onCreate.substring(0, onCreate.indexOf('\n    }') + 5)),
+          .hasMatch(onCreateBody),
       isTrue,
       reason: 'invariant 59 broken — AudioService.onCreate no longer calls '
           'reattachHandler() (unguarded call inside onCreate(), not in a '
           'comment)',
+    );
+    expect(
+      onCreateBody.indexOf('super.onCreate();') >= 0 &&
+          onCreateBody.indexOf('super.onCreate();') <
+              onCreateBody.indexOf('AudioServicePlugin.reattachHandler();'),
+      isTrue,
+      reason: 'invariant 59 broken — reattachHandler() must run after '
+          'super.onCreate() (the negative control of 2026-11-30 showed a '
+          'relocated call still satisfied the guard otherwise)',
     );
     final plugin = File(
       'third_party/audio_service/android/src/main/java/com/ryanheise/'
@@ -205,6 +215,22 @@ void main() {
       isTrue,
       reason: 'invariant 59 broken — AudioServicePlugin.reattachHandler() '
           'is gone',
+    );
+    // The signature alone is not the fix: a gutted body (or a "tidied" one
+    // that drops the null guard) keeps the signature and the call site but
+    // silently un-fixes #11 (or crashes cold starts). Negative controls
+    // NC-3a/b of 2026-11-30 proved these two tamperings passed a
+    // signature-only guard.
+    expect(
+      RegExp(
+            r'^\s*if \(audioHandlerInterface != null\) '
+            r'AudioService\.init\(audioHandlerInterface\);$',
+            multiLine: true,
+          ).hasMatch(plugin),
+      isTrue,
+      reason: 'invariant 59 broken — reattachHandler() body no longer '
+          're-inits AudioService with the retained handler interface under '
+          'its null guard',
     );
   });
 }
