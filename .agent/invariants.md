@@ -431,7 +431,18 @@ witnessed by mutating T1). The `play()` override's `seek(Duration.zero)`
 when `processingState == completed` is load-bearing too: without it the
 `click()` → `play()` resume leaves the session PLAYING with a pinned
 position and nothing audible, and the next key pauses (pre-fix device
-witness in the #21 report). And `queueExhausted` stays A9-error-only
+witness in the #21 report). Issue #25 extended that rewind's coverage: it
+must fire for `ready` at the tail as well — `processingState == ready &&
+duration != null && duration > 0 && position >= duration` →
+`seek(Duration.zero)` before `play()` (the restored tail: ExoPlayer raises
+`completed` only once playback resumes and reaches the end, so a
+force-stop/relaunch at the end can sit `ready` with position == length;
+strict `>=` — a paused position strictly below length is a genuine resume
+(A8) and must not rewind). Without the second branch the first external
+PLAY from the restored tail is consumed by the heal (play-at-end completes
+immediately → heal publishes `playing:false` + pauses) and only the second
+press plays; T6 (red pre-fix by mutation) and T7 (mid-track resume control)
+guard it. And `queueExhausted` stays A9-error-only
 (24's two outcomes): natural completion must not emit it.
 
 **WHY:** every one of those four details looks like something a future
@@ -443,9 +454,12 @@ witness.
 **BREAKS IF UNDONE:** remove the heal → stale PLAYING projection (the
 #21 symptom) and a PLAY that pauses; inline the pause → `Bad state` throw
 at the queue tail; drop the seek → resume-from-completed silently plays
-nothing; route the completion heal through `stop()` or emit
-`queueExhausted` on completion → 24's two outcomes collapse and the
-"Queue ended" notice fires on ordinary playback.
+nothing; drop the `ready`-at-tail rewind branch → the #25 wasted first press
+returns (the first external PLAY from a restored ready-at-tail is consumed
+by the heal, only the second plays — device witness in
+`reports/25-ready-at-tail-heal-report.md`); route the completion heal
+through `stop()` or emit `queueExhausted` on completion → 24's two outcomes
+collapse and the "Queue ended" notice fires on ordinary playback.
 
 **RESOLVED CONCERN:** "isn't this a duplicate of the `stop()` heal (A9)?"
 No — the funnels are distinct (error path heals at `stop()`, completion at

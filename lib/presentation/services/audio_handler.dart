@@ -414,6 +414,21 @@ class OwnToneAudioHandler extends BaseAudioHandler
     // processingState out of completed so play() actually runs.
     if (_audioPlayer.processingState == ProcessingState.completed) {
       await _audioPlayer.seek(Duration.zero);
+    } else if (_audioPlayer.processingState == ProcessingState.ready) {
+      // Issue #25: the same physical state one event earlier. A restored
+      // session can sit at the tail with position == duration and the
+      // `completed` event not yet raised (ExoPlayer only raises it once
+      // playback resumes and reaches the end). Play() there completes
+      // immediately and the invariant-56 heal consumes the press — the first
+      // external PLAY heals instead of playing. Rewind pre-emptively so the
+      // single press plays. Strict `>=`, no epsilon: a paused position
+      // strictly below length is a genuine resume (A8) and must not rewind.
+      final duration = _audioPlayer.duration;
+      if (duration != null &&
+          duration > Duration.zero &&
+          _audioPlayer.position >= duration) {
+        await _audioPlayer.seek(Duration.zero);
+      }
     }
     await _audioPlayer.play();
   }
