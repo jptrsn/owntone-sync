@@ -2,6 +2,14 @@
 
 > **Currently open (newest first):**
 >
+> - 2026-11-29 — GitHub #11 (car head-unit keys silently dropped) is
+>   **root-caused** (null `AudioService.listener` after in-process service
+>   re-creation — upstream ryanheise/audio_service#1176) and **fixed on
+>   branch `fix/issue-11-audio-service-reattach`** (vendored
+>   `third_party/audio_service/` + PR #1177's two-line patch, invariant 59).
+>   #11 stays OPEN: field trigger unproven; closes only after the
+>   maintainer drives a patched build in the car, including the morning
+>   after an overnight sync.
 > - 2026-11-28 — external PLAY from the restored **ready-at-tail** state is
 >   consumed by the completion-heal; a second press is needed to start
 >   playback (GitHub #25; found in the 2026-11-28/29 host pass, distinct from

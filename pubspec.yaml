@@ -43,6 +43,18 @@ dependencies:
   audio_service: ^0.18.13
   rxdart: ^0.28.0
 
+# Vendored audio_service 0.18.19 + the two-line reattachHandler fix from
+# upstream PR ryanheise/audio_service#1177 (issue ryanheise/audio_service#1176):
+# AudioService.onDestroy nulls the static listener; if the engine outlives the
+# service (activity re-created without a process restart) every MediaSession
+# callback — real Bluetooth/AVRCP media keys included — is silently dropped.
+# Guards: test/static_guards_test.dart, invariant 59.
+# REMOVE this override when an audio_service release contains PR #1177
+# (GitHub #11 tracks it).
+dependency_overrides:
+  audio_service:
+    path: third_party/audio_service
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
