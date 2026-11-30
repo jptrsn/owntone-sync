@@ -14,13 +14,13 @@ and plays it offline, sending play counts, skip counts and ratings back to the
 server. Kotlin handles background sync, Storage Access Framework file I/O and
 WorkManager scheduling; playback runs on `just_audio` behind `audio_service`.
 
-Shipped at v0.2.0. The eight-phase player refactor is complete.
+Shipped at v0.3.4 (build 23). The eight-phase player refactor is complete.
 
 ## Read these, in this order
 
 | File | When | Why |
 |---|---|---|
-| `.agent/invariants.md` | **Always, before writing code** | 36 facts established the hard way, each with what breaks if you undo it. It has an index — use it. |
+| `.agent/invariants.md` | **Always, before writing code** | 58 facts established the hard way, each with what breaks if you undo it. It has an index — use it. |
 | `.agent/verification-protocol.md` | **Always** | What counts as evidence, and the report format. Short. |
 | `.agent/blockers.md` | **Always** | Open defects. What you are about to fix may already be diagnosed here. |
 | `.agent/player-ux-spec.md` | Changing behaviour | What the app is meant to do: user stories, acceptance criteria. |

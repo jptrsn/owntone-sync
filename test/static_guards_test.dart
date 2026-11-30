@@ -164,4 +164,73 @@ void main() {
           'U4 rename reverted — "OwnTone Sync" reappeared in lib/',
     );
   });
+
+  test('the vendored audio_service carries the reattachHandler fix '
+      '(invariant 59: head-unit media keys die after the service is '
+      're-created inside a live process; the fix is the vendored '
+      'dependency_overrides + upstream ryanheise/audio_service#1177 applied '
+      'to 0.18.19 under third_party/). Deleting the override while upstream '
+      'is unfixed silently reintroduces GitHub #11.', () {
+    // Whole-line matches only: a commented-out call must not satisfy the
+    // guard (the negative control on 2026-11-29 proved contains() can).
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(
+      RegExp(r'^dependency_overrides:$', multiLine: true).hasMatch(pubspec) &&
+          RegExp(r'^\s+path: third_party/audio_service$', multiLine: true)
+              .hasMatch(pubspec),
+      isTrue,
+      reason: 'invariant 59 broken — the audio_service dependency_override '
+          'was removed while upstream PR #1177 is still unmerged',
+    );
+    final service = File(
+      'third_party/audio_service/android/src/main/java/com/ryanheise/'
+      'audioservice/AudioService.java',
+    ).readAsStringSync();
+    final onCreate = service.substring(service.indexOf('public void onCreate()'));
+    final onCreateBody = onCreate.substring(0, onCreate.indexOf('\n    }') + 5);
+    expect(
+      RegExp(r'^\s*AudioServicePlugin\.reattachHandler\(\);$', multiLine: true)
+          .hasMatch(onCreateBody),
+      isTrue,
+      reason: 'invariant 59 broken — AudioService.onCreate no longer calls '
+          'reattachHandler() (unguarded call inside onCreate(), not in a '
+          'comment)',
+    );
+    expect(
+      onCreateBody.contains('super.onCreate();') &&
+          onCreateBody.indexOf('super.onCreate();') <
+              onCreateBody.indexOf('AudioServicePlugin.reattachHandler();'),
+      isTrue,
+      reason: 'invariant 59 broken — reattachHandler() must run after '
+          'super.onCreate() (the negative control of 2026-11-30 showed a '
+          'relocated call still satisfied the guard otherwise)',
+    );
+    final plugin = File(
+      'third_party/audio_service/android/src/main/java/com/ryanheise/'
+      'audioservice/AudioServicePlugin.java',
+    ).readAsStringSync();
+    expect(
+      RegExp(r'^\s*static void reattachHandler\(\) \{$', multiLine: true)
+          .hasMatch(plugin),
+      isTrue,
+      reason: 'invariant 59 broken — AudioServicePlugin.reattachHandler() '
+          'is gone',
+    );
+    // The signature alone is not the fix: a gutted body (or a "tidied" one
+    // that drops the null guard) keeps the signature and the call site but
+    // silently un-fixes #11 (or crashes cold starts). Negative controls
+    // NC-3a/b of 2026-11-30 proved these two tamperings passed a
+    // signature-only guard.
+    expect(
+      RegExp(
+            r'^\s*if \(audioHandlerInterface != null\) '
+            r'AudioService\.init\(audioHandlerInterface\);$',
+            multiLine: true,
+          ).hasMatch(plugin),
+      isTrue,
+      reason: 'invariant 59 broken — reattachHandler() body no longer '
+          're-inits AudioService with the retained handler interface under '
+          'its null guard',
+    );
+  });
 }

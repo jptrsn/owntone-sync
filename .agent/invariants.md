@@ -67,8 +67,9 @@ shell-readable · 12 scratch files location · 18 uiautomator quoting ·
 33 triggering a sync · 34 cancelling a sync · 35 artwork cache and the 204 ·
 42 the shared emulator: identity, disk, screencap lies · 53 **seeding
 on-device data: run-as + base64 chunks, and the prefs list trap** ·
-55 **the `[BTKEY]` witness means a genuine key event; notification buttons
-bypass `click()`**
+ 55 **the `[BTKEY]` witness means a genuine key event; notification buttons
+bypass `click()`** ·
+ 59 **`audio_service` is a patched local copy; the patch is the #11 fix**
 
 **Tests** — 36 the suite and its CI gate · 48 the widget-test environment:
 FakeAsync I/O and the shared FFI DB file · 49 the geometry guards are a
@@ -1531,6 +1532,14 @@ earlier unrequested probe; killing that trigger subsumes the complaint. The
 presentation gate fixes every network shape — the classifier is not the
 right knob (invariants 39/40 stay as they are).
 
+**RESOLVED CONCERN (host pass 2026-11-29):** drawer "Sync now" is NOT one of
+the raising sites. It routes through the WorkManager worker (Kotlin OkHttp;
+~20 s failure cycle against a blackhole host), which produces no Dart
+`(state: …)` classification line and never writes the gate — witnessed on the
+Pixel with the server URL pointed at a blackhole. Only the three Dart
+`fetchPlaylists(userInitiated: true)` action sites raise the four surfaces.
+Do not add worker-completion events as gate writers.
+
 **BREAKS IF UNDONE:** rendering any red surface while the gate is off
 re-arms the original complaint — the contract is *silent until asked*;
 reverting the failure path to a sticky OR (or defaulting `userInitiated` to
@@ -1955,6 +1964,73 @@ also print BTKEY" assumption in a capture report.
 Witness recipe: `adb logcat -s flutter | grep BTKEY` — never
 `logcat -s OwnToneAudioHandler:*` (see 29's tag trap). Full pass:
 `reports/issue-14-btkey-probe-report.md`.
+
+**Dated note (2026-11-29, #11 diagnosis):** a missing `[BTKEY]` proves the
+key did not reach the **Dart handler**, not that it did not reach the app.
+In unpatched builds the plugin's Java-side `MediaSessionCallback` drops every
+event at `if (listener == null) return` **before** Dart once the service has
+been re-created inside a live process (invariant 59). At a broken-state
+capture, read the `Media button session is …` owner line too: if it names
+**our** package and BTKEY is silent, suspect the null-listener bug, not
+session routing (the F2 template in `bt-avrcp-issue-11-host-pass-report.md`
+is ambiguous without it).
+
+---
+
+### 59. `audio_service` is a patched local copy; the patch is the #11 fix
+
+`pubspec.yaml` pins `audio_service` with a `dependency_overrides` path entry
+to `third_party/audio_service/` — the published **0.18.19** package
+(byte-for-byte, `example/` omitted) plus the two-line fix from upstream
+PR [ryanheise/audio_service#1177](https://github.com/ryanheise/audio_service/pull/1177):
+`AudioServicePlugin.reattachHandler()`
+(`if (audioHandlerInterface != null) AudioService.init(audioHandlerInterface);`)
+and its call in `AudioService.onCreate()`.
+
+**WHY:** unpatched, when the Android `AudioService` is destroyed and
+re-created while the Flutter process stays alive (BACK + immediate launcher
+reopen; `am stopservice` + `am start`; second `MainActivity` via
+`am start -f 0x18000000` — all three reproduce on the Pixel 6 + ESP32
+CarHarness, 2026-11-29), `AudioService.onDestroy` nulls the static
+`listener` unconditionally, and both `AudioService.init` call sites
+(`onAttachedToEngine`, `configure`) are gated on `audioHandlerInterface ==
+null`, so they never re-run. Every `MediaSessionCompat.Callback` then
+early-returns at `if (listener == null) return`: real Bluetooth/AVRCP
+passthrough keys (`onMediaButtonEvent` → `onClick` → `click()`) **and** the
+media-notification transport buttons go silently dead, while in-app controls
+(direct Dart handler calls) and A2DP audio keep working. That is GitHub #11's
+exact symptom set. Upstream issue
+[#1176](https://github.com/ryanheise/audio_service/issues/1176) is open and
+PR #1177 unmerged as of 2026-11-30; 0.18.19 is still the latest release, so
+"just upgrade" is not available.
+
+**BREAKS IF UNDONE:** deleting the override or the two-line patch while
+upstream #1177 is unmerged silently reintroduces #11 — head-unit and
+notification controls die after any service re-creation inside a live
+process, intermittently, invisible to every existing test. The static guard
+in `test/static_guards_test.dart` (cites this entry) fails `flutter test`
+mechanically; its negative controls were run 2026-11-29 (each tampered
+artifact turned it RED).
+
+**REMOVAL CONDITION:** when the latest `audio_service` release contains
+PR #1177 — identifiable by the upstream CHANGELOG line "Fix media session
+commands being ignored after AudioService is recreated on Android". Check:
+`gh api repos/ryanheise/audio_service/releases/latest --jq .tag_name` (a tag
+newer than `audio_service-v0.18.19`) — then delete the override,
+`third_party/audio_service/`, and the guard, and upgrade normally. The
+maintainer's GitHub account tracks #1176/#1177 for this trigger.
+
+**RESOLVED CONCERN (2026-11-29):** why vendoring over a `git:` override —
+PR #1177 targets upstream's `minor` branch (carries other unreleased
+changes) and a contributor branch can move or vanish; vendoring pins exactly
+0.18.19 + the one known patch. Why not reflection on the plugin's private
+statics from `MainActivity` — rejected in the issue's remediation plan; the
+patched call site is the upstream-sanctioned fix.
+
+**RESOLVED CONCERN (2026-11-29):** "the release build hides it" — the
+`[BTKEY]` probe is debug-only; release-build verification used
+`dumpsys media_session` (active item id + state transitions) as the witness,
+and the patch is Java-side so debug/release behaviour is identical.
 
 ---
 
