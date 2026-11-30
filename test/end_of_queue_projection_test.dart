@@ -8,6 +8,8 @@
 //   AC4 / inv 55 (click funnel)      — T3
 //   inv 9 / inv 13 (finish ≠ skip)   — T4
 //   AC3 / A8 MUST / inv 25           — T5
+//   AC1 / A6 / inv 56 (issue #25)    — T6
+//   AC3' / A8 (issue #25 control)    — T7
 //
 // Harness rules followed (inv 36/48): plain test(), no mocking libraries,
 // no network, no AudioService.init. Fake platform extracted to
@@ -265,6 +267,99 @@ void main() {
       // Sanity: the restore did load/seek (paused-restore is real, not a
       // no-op that would trivially pass).
       expect(player.requests, containsAllInOrder(['load', 'seek']));
+    },
+  );
+
+  test(
+    'T6 click(media) from restored ready-at-tail seeks then plays (AC1, '
+    'issue #25, A6, inv 56)',
+    () async {
+      // The unhealed-tail variant of the #21 tail: position == duration with
+      // processingState still `ready` (the completed event has not fired).
+      // The first external PLAY must heal AND play within the one press —
+      // pre-fix it is consumed by the invariant-56 heal (play at the end
+      // completes immediately → heal publishes playing:false + pauses), and
+      // only the second press plays (the T3 path).
+      const length = Duration(seconds: 10);
+      final platform = FakeJustAudioPlatform()..duration = length;
+      JustAudioPlatform.instance = platform;
+      final handler = OwnToneAudioHandler();
+      addTearDown(handler.dispose);
+
+      await handler.restoreCollection(
+        tracks: [_track(id: 42, duration: length)],
+        startIndex: 0,
+        position: length,
+        repeatMode: AudioServiceRepeatMode.none,
+        shuffleEnabled: false,
+        shuffleIndices: const [0],
+      );
+      await pumpEventQueue();
+      final player = platform.only;
+
+      // Harness control (verification-protocol §4): the press is meaningless
+      // unless it lands on the ready-at-tail shape the issue reports —
+      // prove the fake actually parked it there before pressing.
+      expect(player.processingState, ProcessingStateMessage.ready);
+      expect(player.position, length);
+      expect(handler.playbackState.value.playing, isFalse);
+
+      await handler.click();
+      await pumpEventQueue();
+
+      expect(
+        player.requests.sublist(player.requests.length - 2),
+        ['seek', 'play'],
+        reason:
+            'the press must rewind and play in one click; the pre-fix path '
+            'ends [play, pause] (the heal consuming it)',
+      );
+      expect(player.seekPositions.last, Duration.zero);
+      expect(handler.playbackState.value.playing, isTrue);
+      expect(
+        player.requests,
+        isNot(contains('pause')),
+        reason: 'the completed-heal must never fire from the ready shape',
+      );
+    },
+  );
+
+  test(
+    'T7 play() from paused mid-track does not rewind (AC3, issue #25 '
+    'control, A8)',
+    () async {
+      // Guards the new ready-at-tail rewind against over-triggering: an
+      // ordinary paused resume (position strictly below length) must not
+      // seek — the restored position survives (A8).
+      const length = Duration(seconds: 10);
+      final platform = FakeJustAudioPlatform()..duration = length;
+      JustAudioPlatform.instance = platform;
+      final handler = OwnToneAudioHandler();
+      addTearDown(handler.dispose);
+
+      await handler.restoreCollection(
+        tracks: [_track(id: 42, duration: length)],
+        startIndex: 0,
+        position: const Duration(seconds: 4),
+        repeatMode: AudioServiceRepeatMode.none,
+        shuffleEnabled: false,
+        shuffleIndices: const [0],
+      );
+      await pumpEventQueue();
+      final player = platform.only;
+      final seeksAfterRestore = List<Duration?>.of(player.seekPositions);
+
+      await handler.play();
+      await pumpEventQueue();
+
+      expect(player.requests.last, 'play');
+      expect(
+        player.seekPositions,
+        equals(seeksAfterRestore),
+        reason: 'no seek beyond the restore\'s own — a mid-track resume is '
+            'not a tail',
+      );
+      expect(handler.playbackState.value.playing, isTrue);
     },
   );
 }

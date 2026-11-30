@@ -16,6 +16,11 @@
 //    ordering behind issue #21.
 //  - seek() from completed emits a fresh event (updateTime changes), matching
 //    just_audio's own seek() which always re-emits.
+//  - a play request accepted while ready at the tail (position >= duration)
+//    completes immediately with `playing` already true — ExoPlayer's
+//    playWhenReady-at-end behaviour, the mechanism behind issue #25. Only
+//    active when a test sets `duration` (default null ⇒ zero behaviour
+//    change for tests that predate it).
 
 import 'dart:async';
 
@@ -42,6 +47,16 @@ class FakeAudioPlayerPlatform extends AudioPlayerPlatform {
   int? _index;
   Duration _position = Duration.zero;
   Duration? _duration;
+
+  /// Test-set media duration, returned by `load()` as the LoadResponse
+  /// duration and driving the ready-at-tail auto-complete in `play()`
+  /// (issue #25). Default null ⇒ those paths behave as before.
+  Duration? duration;
+
+  /// Shape witnesses for tests asserting the state a press lands on
+  /// (harness control, verification-protocol §4).
+  ProcessingStateMessage get processingState => _processingState;
+  Duration get position => _position;
 
   @override
   Stream<PlaybackEventMessage> get playbackEventMessageStream => _events.stream;
@@ -86,6 +101,7 @@ class FakeAudioPlayerPlatform extends AudioPlayerPlatform {
     _processingState = ProcessingStateMessage.ready;
     _index = request.initialIndex ?? 0;
     _position = request.initialPosition ?? Duration.zero;
+    _duration = duration;
     _emit();
     return LoadResponse(duration: _duration);
   }
@@ -97,6 +113,19 @@ class FakeAudioPlayerPlatform extends AudioPlayerPlatform {
     // A completed ExoPlayer accepts play() (playWhenReady=true) but stays
     // parked at the end of the last source until seeked — the device-verified
     // behaviour that makes the seek-zero in play() necessary.
+    if (_processingState == ProcessingStateMessage.ready &&
+        _duration != null &&
+        _position >= _duration!) {
+      // ExoPlayer mirror (issue #25): a play request at the very tail of the
+      // last source completes immediately — position stays at the end,
+      // `playing` (just raised above) is still true when `completed` arrives,
+      // the same ordering as completeNaturally() (just_audio.dart:1072-1078,
+      // pinned 0.10.6). Without this the handler's ready-at-tail rewind has
+      // nothing to protect against and T6 cannot fail pre-fix.
+      _processingState = ProcessingStateMessage.completed;
+      _position = _duration!;
+      _emit();
+    }
     return PlayResponse();
   }
 
@@ -190,11 +219,16 @@ class FakeAudioPlayerPlatform extends AudioPlayerPlatform {
 class FakeJustAudioPlatform extends JustAudioPlatform {
   final Map<String, FakeAudioPlayerPlatform> players = {};
 
+  /// Handed to every player created after it is set (tests set it before
+  /// the handler is constructed, since the per-player double is created
+  /// lazily on first activation/load).
+  Duration? duration;
+
   FakeAudioPlayerPlatform get only => players.values.single;
 
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async {
-    final player = FakeAudioPlayerPlatform(request.id);
+    final player = FakeAudioPlayerPlatform(request.id)..duration = duration;
     players[request.id] = player;
     return player;
   }
