@@ -197,7 +197,7 @@ void main() {
           'comment)',
     );
     expect(
-      onCreateBody.indexOf('super.onCreate();') >= 0 &&
+      onCreateBody.contains('super.onCreate();') &&
           onCreateBody.indexOf('super.onCreate();') <
               onCreateBody.indexOf('AudioServicePlugin.reattachHandler();'),
       isTrue,
