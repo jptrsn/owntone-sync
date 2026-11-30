@@ -202,3 +202,20 @@ head-unit `next` witnessed: `[BTKEY] click(next) … idx=0`, item 0→1).
 - `.agent/invariants.md` (entry 59 + invariant 55 dated note + index)
 - `.agent/blockers.md` (top-list entry)
 - `.agent/reports/issue-11-reattach-fix-report.md` (this file)
+
+## Review addendum (2026-11-30)
+
+Independent sub-agent review of the PR (A–F tasks, ground-up): A vendored-copy
+integrity PASS (diff vs pub.dev 0.18.19 tarball = exactly the two #1177 hunks,
+63/63 files); B lockfile hygiene PASS (7-line diff, hosted→path only);
+D claim audit PASS (no overclaim; #11-open language matches); E blast radius
+PASS (lib/ imports only the byte-identical `audio_service.dart`; manifest
+classes present; CI plain `pub get`, no `--enforce-lockfile`); F secrets sweep
+PASS. **One MEDIUM, accepted:** NC-3 showed the guard stayed GREEN with the
+`reattachHandler()` body gutted, the null guard dropped, or the call relocated
+before `super.onCreate()`. Fixed in commits 7143289/b718086: the guard now
+also asserts the exact body line (`if (audioHandlerInterface != null)
+AudioService.init(audioHandlerInterface);`) and the after-`super.onCreate()`
+ordering; the three new tamperings were run RED and restored GREEN in the
+scratch copy. Two PR-body corrections applied (record-row heal-press claim
+aligned to this report's witness; void-trial count 3→4).
