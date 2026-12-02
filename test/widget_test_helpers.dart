@@ -38,6 +38,7 @@ import 'package:owntone_sync/data/repositories/local_database_repository.dart';
 import 'package:owntone_sync/presentation/controllers/playback_controller.dart';
 import 'package:owntone_sync/presentation/providers/browse_provider.dart';
 import 'package:owntone_sync/presentation/providers/sync_provider.dart';
+import 'package:owntone_sync/presentation/providers/theme_preference.dart';
 import 'package:owntone_sync/presentation/services/audio_handler.dart';
 import 'package:owntone_sync/presentation/services/track_uri_resolver.dart';
 
@@ -595,6 +596,11 @@ Future<void> pumpScreen(
   SyncProvider? syncProvider,
 }) async {
   final controller = makePlaybackController();
+  // SettingsScreen watches ThemePreference (B8), and the real app provides one
+  // at the root (MyApp), so the harness mirrors the production provider list —
+  // without it the watch throws. load() reads the mock SharedPreferences the
+  // caller installed via mockAppChannels().
+  final themePreference = await ThemePreference.load();
   await tester.pumpWidget(
     MultiProvider(
       providers: [
@@ -603,6 +609,7 @@ Future<void> pumpScreen(
         ),
         ChangeNotifierProvider<BrowseProvider>(create: (_) => BrowseProvider()),
         Provider<PlaybackController>.value(value: controller),
+        ChangeNotifierProvider<ThemePreference>.value(value: themePreference),
       ],
       child: MaterialApp(
         title: 'Owntone Player',

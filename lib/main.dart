@@ -8,6 +8,7 @@ import 'data/repositories/local_database_repository.dart';
 import 'presentation/controllers/playback_controller.dart';
 import 'presentation/providers/browse_provider.dart';
 import 'presentation/providers/sync_provider.dart';
+import 'presentation/providers/theme_preference.dart';
 import 'presentation/screens/library_screen.dart';
 import 'presentation/services/audio_handler.dart';
 import 'presentation/services/playback_stats_recorder.dart';
@@ -49,27 +50,67 @@ Future<void> main() async {
       debugPrint('[main] restorePlaybackState failed: $e');
     }),
   );
-  runApp(MyApp(playbackController: playbackController));
+  // B8 (issue #28): read the theme preference before the first frame, so a
+  // stored Dark/Light boots straight into that scheme (no system-default
+  // flash). The read is corrupt-safe (degrades to system), so it can never
+  // block startup.
+  final themePreference = await ThemePreference.load();
+  runApp(
+    MyApp(
+      playbackController: playbackController,
+      themePreference: themePreference,
+    ),
+  );
 }
 
+/// Public composition root: wires the app-wide providers and hands the
+/// screen tree to [OwntonePlayerApp], which owns the `MaterialApp` and the
+/// theme wiring.
 class MyApp extends StatelessWidget {
   final PlaybackController playbackController;
+  final ThemePreference themePreference;
 
-  const MyApp({super.key, required this.playbackController});
+  const MyApp({
+    super.key,
+    required this.playbackController,
+    required this.themePreference,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return _buildApp();
-  }
-
-  Widget _buildApp() {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => SyncProvider()),
         ChangeNotifierProvider(create: (_) => BrowseProvider()),
         Provider<PlaybackController>.value(value: playbackController),
+        ChangeNotifierProvider<ThemePreference>.value(
+          value: themePreference,
+        ),
       ],
-      child: MaterialApp(
+      child: const OwntonePlayerApp(),
+    );
+  }
+}
+
+/// The app shell: `MaterialApp` with both seed-derived schemes and
+/// [themeMode] watching [ThemePreference] (B8). It lives below the
+/// [MultiProvider] (via a [Consumer]) so a picker change rebuilds
+/// [MaterialApp] and the scheme flips with no restart.
+///
+/// [home] is injectable for **widget tests, not decoration**: the theme
+/// contract (stored mode → `Theme.of(context).brightness`, System following
+/// a live platform flip) is testable against this REAL theme wiring — the
+/// same MaterialApp the app runs — without [LibraryScreen]'s full provider
+/// and database stack. Production passes no `home`.
+class OwntonePlayerApp extends StatelessWidget {
+  const OwntonePlayerApp({super.key, this.home = const LibraryScreen()});
+
+  final Widget home;
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<ThemePreference>(
+      builder: (context, preference, _) => MaterialApp(
         title: 'Owntone Player',
         theme: ThemeData(
           useMaterial3: true,
@@ -117,8 +158,8 @@ class MyApp extends StatelessWidget {
             ),
           ),
         ),
-        themeMode: ThemeMode.system,
-        home: const LibraryScreen(),
+        themeMode: preference.mode,
+        home: home,
       ),
     );
   }

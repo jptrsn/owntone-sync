@@ -341,6 +341,36 @@ throws at runtime in the mini player and Now Playing screen.)*
 
 ---
 
+#### B8. Theme preference — Light · Dark · Follow system — P2
+
+*(issue #28 — parallel to owntone_remote#43; the picker, persisted-mode
+pattern and widget tests adapted from that implementation.)*
+
+**MUST**
+- Settings gains a three-way picker — `Light` / `Dark` / `System` — an M3
+  `SegmentedButton<ThemeMode>` carrying `ValueKey('theme-mode-picker')`.
+- `Light`/`Dark` force the scheme; `System` is the **default** and follows
+  `platformBrightness`, including live while the app is open.
+- Both seed-derived schemes (`lib/main.dart`, seed `0xFF37474F`) stay
+  unchanged — no bespoke palette.
+- The choice persists in `SharedPreferences` (key `theme_mode`, the
+  snake_case pattern `SyncProvider` uses), with read-validate fallback: a
+  corrupt, wrong-case or wrongly-typed stored value degrades to `System`,
+  never a crash; no stored value is also `System`.
+- The choice applies **without an app restart**: a small `ChangeNotifier`
+  (`ThemePreference`) feeds `MaterialApp.themeMode` through the provider
+  tree (`OwntonePlayerApp`, whose `home` is injectable for tests).
+- Hard-coded `Colors.grey[300..600]` on the swept paths are scheme-derived
+  (`onSurfaceVariant`/`outlineVariant`) where they are illegible on dark.
+
+**Acceptance (verbatim from issue #28):** three modes render the correct
+brightness; default is `System`; selection survives app kill/relaunch;
+`System` follows a platform brightness change while running; corrupt
+persisted value degrades to `System`, never a crash; existing seed-derived
+schemes unchanged.
+
+---
+
 ### Epic C — Sync, demoted to a setting
 
 > Same capability, quieter placement.

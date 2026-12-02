@@ -219,7 +219,10 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         width: 32,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.grey[400],
+                          // B8 grey sweep: divider-style handle (was
+                          // Colors.grey[400]); outline-variant keeps it visible
+                          // without glaring on the dark surface.
+                          color: Theme.of(context).colorScheme.outlineVariant,
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -277,7 +280,12 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
           const SizedBox(height: 4),
           Text(
             item.album!,
-            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+            // B8 grey sweep: was Colors.grey[600], illegible on the dark sheet
+            // surface (the sheet background is colorScheme.surface).
+            style: TextStyle(
+              fontSize: 16,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -297,7 +305,9 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
           'Playing from ${origin.displayName}',
           style: TextStyle(
             fontSize: 13,
-            color: Colors.grey[600],
+            // B8 grey sweep: was Colors.grey[600] (same dark-surface
+            // legibility fix as the album line above).
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           textAlign: TextAlign.center,
         );
@@ -636,7 +646,10 @@ class _SeekControlState extends State<_SeekControl> {
             SliderTheme(
               data: SliderThemeData(
                 activeTrackColor: Theme.of(context).colorScheme.primary,
-                inactiveTrackColor: Colors.grey[300],
+                // B8 grey sweep: the slider track is track/divider material
+                // (was Colors.grey[300] — near-invisible against the dark
+                // surface).
+                inactiveTrackColor: Theme.of(context).colorScheme.outlineVariant,
                 thumbColor: Theme.of(context).colorScheme.primary,
                 overlayColor:
                     Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),

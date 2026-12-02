@@ -103,7 +103,11 @@ class AlbumArtTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Colors.grey[300],
+        // B8 grey sweep: was Colors.grey[300], a fixed light fill that made the
+        // theme-coloured album icon (onSurface) illegible on dark. A
+        // scheme-derived container keeps placeholder and icon contrasted in
+        // both brightnesses and stays a light grey in light mode.
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(borderRadius),
       ),
       child: Icon(Icons.album, size: size * 0.5),
@@ -252,7 +256,9 @@ class TrackRow extends StatelessWidget {
               Text(
                 'Release to save \u00b7 synced on next sync',
                 style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[600],
+                      // B8 grey sweep: scheme-derived caption (was
+                      // Colors.grey[600], low-contrast on the dark sheet).
+                      color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
                     ),
                 textAlign: TextAlign.center,
               ),
