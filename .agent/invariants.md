@@ -59,7 +59,8 @@ hide populated categories ·
  when supplied or current ·
  57 **red 'unreachable' requires a user request**; unrequested probes
  classify, never present ·
- 58 **discovery is never a save path**; invariant 37 owns every save
+ 58 **discovery is never a save path**; invariant 37 owns every save ·
+ 60 **the theme preference is untyped-read and the app shell's `home` is a test seam**
 
 **Environment and tooling** — 10 server address · 11 `pending_events` is not
 shell-readable · 12 scratch files location · 18 uiautomator quoting ·
@@ -1605,6 +1606,48 @@ W4 (tap fills + probe runs + `server_url` never written) and W5 (different
 host routes into the 37 dialog; a tap alone never reaches the wipe) and
 statically by `test/static_guards_test.dart` G1 (the `setServerUrl(` token
 appears only at its two UI call sites and its provider definition/load).
+
+---
+
+### 60. The theme preference is untyped-read; the app shell's `home` is a test seam
+
+B8 (issue 28): `ThemePreference`
+(`lib/presentation/providers/theme_preference.dart`) persists the Light · Dark ·
+System choice under prefs key `theme_mode` and **must read it untyped**
+(`prefs.get` + `switch`, `default:` → `ThemeMode.system`). The `MaterialApp`
+lives in `OwntonePlayerApp` (below `MyApp`'s providers) with `themeMode` from
+`Consumer<ThemePreference>`, both seed-derived schemes (`0xFF37474F` + shipped
+overrides) untouched, and `home` injectable. Settings' picker is a
+`SegmentedButton<ThemeMode>` with `ValueKey('theme-mode-picker')`.
+
+**WHY:** `getString` THROWS (`ClassCastException`) on a value stored under the
+key with the wrong type — the untyped read is the *only* thing that makes the
+B8 acceptance "corrupt persisted value degrades to System, never a crash"
+true, and it reads non-obvious enough that a tidier will "fix" it into
+`getString` and reintroduce the crash path. The injectable `home` is
+load-bearing for the same reason the sibling app's is: `test/theme_mode_test.dart`
+asserts `Theme.of(context).brightness` against the REAL `MaterialApp` —
+verification-protocol §4 forbids replacing it with a replica MaterialApp in
+test, so deleting or "simplifying away" the `home` parameter silently makes
+the theme contract untestable. `main()` awaits `ThemePreference.load()`
+before `runApp` so a stored scheme lands on the first frame (no light-then-dark
+flash); do not move the load into a post-frame path.
+
+**BREAKS IF UNDONE:** switching to `getString` (or any typed read) crashes on a
+corrupt/wrongly-typed pref instead of degrading; removing `home` forces theme
+tests to pump `LibraryScreen` (full provider + DB stack) and they will be
+deleted rather than rewritten. Widget-test harness facts discovered here and
+in the sibling (owntone_remote #51) and required by `theme_mode_test.dart`:
+`MaterialApp` wraps the theme in an **`AnimatedTheme` (200 ms)** — every
+`Theme.of` read must follow a `pumpAndSettle`, a single `pump` reads mid-lerp;
+`platformDispatcher.platformBrightnessTestValue` does NOT dispatch — call
+`binding.handlePlatformBrightnessChanged()` or System mode never re-skins; the
+picker `home`/probe must be **non-const** across re-pumps (const canonicalisation
+pins the subtree to the first pump's preference). On-device prefs for
+`run-as` live at `shared_prefs/FlutterSharedPreferences.xml` with keys
+prefixed `flutter.`; a screencap of a Dozing screen is 100% black — check
+`mWakefulness` before believing a black capture (extends invariant 42's
+screencap lies to the physical device).
 
 ---
 
