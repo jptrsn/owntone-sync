@@ -361,7 +361,9 @@ pattern and widget tests adapted from that implementation.)*
   (`ThemePreference`) feeds `MaterialApp.themeMode` through the provider
   tree (`OwntonePlayerApp`, whose `home` is injectable for tests).
 - Hard-coded `Colors.grey[300..600]` on the swept paths are scheme-derived
-  (`onSurfaceVariant`/`outlineVariant`) where they are illegible on dark.
+  where they are illegible on dark — text/captions → `onSurfaceVariant`,
+  tracks/handles → `outlineVariant`, background FILLS (artwork placeholder)
+  → `surfaceContainerHighest`; do not "conform" a fill to a text token.
 
 **Acceptance (verbatim from issue #28):** three modes render the correct
 brightness; default is `System`; selection survives app kill/relaunch;

@@ -87,16 +87,29 @@ class SettingsScreen extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
-                SegmentedButton<ThemeMode>(
-                  key: const ValueKey('theme-mode-picker'),
-                  segments: const [
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                    ButtonSegment(value: ThemeMode.system, label: Text('System')),
-                  ],
-                  selected: {context.watch<ThemePreference>().mode},
-                  onSelectionChanged: (selection) => unawaited(
-                    context.read<ThemePreference>().setMode(selection.first),
+                // Consumer<...> matches the two SyncProvider rows above;
+                // the picker alone rebuilds on a theme change, not the list.
+                Consumer<ThemePreference>(
+                  builder: (context, preference, _) => SegmentedButton<ThemeMode>(
+                    key: const ValueKey('theme-mode-picker'),
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                      ),
+                    ],
+                    selected: {preference.mode},
+                    onSelectionChanged: (selection) => unawaited(
+                      context.read<ThemePreference>().setMode(selection.first),
+                    ),
                   ),
                 ),
               ],

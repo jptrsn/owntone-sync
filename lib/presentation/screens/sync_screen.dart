@@ -466,9 +466,8 @@ class _SyncScreenState extends State<SyncScreen> {
                             ? null
                             : TextStyle(
                                 fontStyle: FontStyle.italic,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context).colorScheme
+                                    .onSurfaceVariant,
                               ),
                       ),
                       subtitle: Text(
@@ -478,9 +477,8 @@ class _SyncScreenState extends State<SyncScreen> {
                         style: live
                             ? null
                             : TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context).colorScheme
+                                    .onSurfaceVariant,
                               ),
                       ),
                       value: isSelected,

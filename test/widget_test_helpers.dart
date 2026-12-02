@@ -30,6 +30,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -42,8 +43,11 @@ import 'package:owntone_sync/presentation/providers/theme_preference.dart';
 import 'package:owntone_sync/presentation/services/audio_handler.dart';
 import 'package:owntone_sync/presentation/services/track_uri_resolver.dart';
 
-/// The app's real light theme, copied from `MyApp._buildApp`
+/// The app's real light theme, copied from the `OwntonePlayerApp` shell
 /// (lib/main.dart) so the screens under test lay out as in production.
+/// The theme CONTRACT (themeMode following ThemePreference) is asserted
+/// against the real shell in `test/theme_mode_test.dart` — this copy only
+/// fixes the layout-relevant scheme for other harness consumers.
 ThemeData appLightTheme() {
   return ThemeData(
     useMaterial3: true,
@@ -589,28 +593,41 @@ MockStreamHandlerEventSink? mockAppChannels() {
 /// injected with an interceptor, which the constructor-only
 /// `SyncProvider()` cannot produce. When provided, the tree disposes it
 /// like any other provider.
+/// The root provider list production `MyApp` installs (SyncProvider,
+/// BrowseProvider, PlaybackController, ThemePreference — B8) kept in ONE
+/// place. The harness `pumpScreen` and `test/theme_mode_test.dart`'s
+/// shell pump both build from this, so the next root provider is added
+/// once — not drifted into per file. The ThemePreference is loaded from
+/// the mock SharedPreferences the caller installed (mockAppChannels /
+/// setMockInitialValues); a fresh `load()` per pump is what makes the
+/// "kill/relaunch over the same prefs" technique work.
+Future<List<SingleChildWidget>> appProviders({
+  SyncProvider? syncProvider,
+  PlaybackController? controller,
+}) async {
+  return [
+    ChangeNotifierProvider<SyncProvider>(
+      create: (_) => syncProvider ?? SyncProvider(),
+    ),
+    ChangeNotifierProvider<BrowseProvider>(create: (_) => BrowseProvider()),
+    Provider<PlaybackController>.value(
+      value: controller ?? makePlaybackController(),
+    ),
+    ChangeNotifierProvider<ThemePreference>.value(
+      value: await ThemePreference.load(),
+    ),
+  ];
+}
+
 Future<void> pumpScreen(
   WidgetTester tester,
   Widget screen, {
   required Finder ready,
   SyncProvider? syncProvider,
 }) async {
-  final controller = makePlaybackController();
-  // SettingsScreen watches ThemePreference (B8), and the real app provides one
-  // at the root (MyApp), so the harness mirrors the production provider list —
-  // without it the watch throws. load() reads the mock SharedPreferences the
-  // caller installed via mockAppChannels().
-  final themePreference = await ThemePreference.load();
   await tester.pumpWidget(
     MultiProvider(
-      providers: [
-        ChangeNotifierProvider<SyncProvider>(
-          create: (_) => syncProvider ?? SyncProvider(),
-        ),
-        ChangeNotifierProvider<BrowseProvider>(create: (_) => BrowseProvider()),
-        Provider<PlaybackController>.value(value: controller),
-        ChangeNotifierProvider<ThemePreference>.value(value: themePreference),
-      ],
+      providers: await appProviders(syncProvider: syncProvider),
       child: MaterialApp(
         title: 'Owntone Player',
         theme: appLightTheme(),

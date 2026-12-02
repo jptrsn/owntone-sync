@@ -1620,16 +1620,19 @@ lives in `OwntonePlayerApp` (below `MyApp`'s providers) with `themeMode` from
 overrides) untouched, and `home` injectable. Settings' picker is a
 `SegmentedButton<ThemeMode>` with `ValueKey('theme-mode-picker')`.
 
-**WHY:** `getString` THROWS (`ClassCastException`) on a value stored under the
-key with the wrong type — the untyped read is the *only* thing that makes the
-B8 acceptance "corrupt persisted value degrades to System, never a crash"
-true, and it reads non-obvious enough that a tidier will "fix" it into
-`getString` and reintroduce the crash path. The injectable `home` is
-load-bearing for the same reason the sibling app's is: `test/theme_mode_test.dart`
-asserts `Theme.of(context).brightness` against the REAL `MaterialApp` —
-verification-protocol §4 forbids replacing it with a replica MaterialApp in
-test, so deleting or "simplifying away" the `home` parameter silently makes
-the theme contract untestable. `main()` awaits `ThemePreference.load()`
+**WHY:** `getString` THROWS (a `TypeError` on its `as String?` cast) on a
+value stored under the key with the wrong type — the untyped read is the
+*only* thing that makes the B8 acceptance "corrupt persisted value degrades
+to System, never a crash" true, and it reads non-obvious enough that a
+tidier will "fix" it into `getString` and reintroduce the crash path. The
+injectable `home` is load-bearing for the same reason the sibling app's is:
+`test/theme_mode_test.dart` asserts `Theme.of(context).brightness` against
+the REAL `MaterialApp` — verification-protocol §4 ("a test that bypasses the
+code under test proves nothing") makes a replica shell off-limits for the
+theme contract (harness `pumpScreen`'s replica MaterialApp stays valid
+because those screens are the subject there, not the theme wiring), so
+deleting or "simplifying away" the `home` parameter silently makes the theme
+contract untestable. `main()` awaits `ThemePreference.load()`
 before `runApp` so a stored scheme lands on the first frame (no light-then-dark
 flash); do not move the load into a post-frame path.
 
@@ -1640,9 +1643,12 @@ deleted rather than rewritten. Widget-test harness facts discovered here and
 in the sibling (owntone_remote #51) and required by `theme_mode_test.dart`:
 `MaterialApp` wraps the theme in an **`AnimatedTheme` (200 ms)** — every
 `Theme.of` read must follow a `pumpAndSettle`, a single `pump` reads mid-lerp;
-`platformDispatcher.platformBrightnessTestValue` does NOT dispatch — call
-`binding.handlePlatformBrightnessChanged()` or System mode never re-skins; the
-picker `home`/probe must be **non-const** across re-pumps (const canonicalisation
+`binding.handlePlatformBrightnessChanged()` is called explicitly after
+`platformBrightnessTestValue` — the CURRENT flutter_test dispatcher setter
+does fire the callback itself (verified against flutter_test `window.dart`),
+but the SDK the sibling ran on did not, so the explicit call is kept as
+version-portable belt-and-braces (a duplicate dispatch is a harmless no-op);
+the picker `home`/probe must be **non-const** across re-pumps (const canonicalisation
 pins the subtree to the first pump's preference). On-device prefs for
 `run-as` live at `shared_prefs/FlutterSharedPreferences.xml` with keys
 prefixed `flutter.`; a screencap of a Dozing screen is 100% black — check

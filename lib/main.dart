@@ -52,8 +52,9 @@ Future<void> main() async {
   );
   // B8 (issue #28): read the theme preference before the first frame, so a
   // stored Dark/Light boots straight into that scheme (no system-default
-  // flash). The read is corrupt-safe (degrades to system), so it can never
-  // block startup.
+  // flash). A corrupt stored VALUE cannot abort startup (it degrades to
+  // system); the prefs channel read itself is a fast lookup — unlike the
+  // A8 queue restore above, it is fine to await here.
   final themePreference = await ThemePreference.load();
   runApp(
     MyApp(

@@ -219,9 +219,11 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         width: 32,
                         height: 4,
                         decoration: BoxDecoration(
-                          // B8 grey sweep: divider-style handle (was
-                          // Colors.grey[400]); outline-variant keeps it visible
-                          // without glaring on the dark surface.
+                          // B8 grey sweep: was Colors.grey[400]. Flutter's
+                          // M3 BottomSheet handle defaults to
+                          // onSurfaceVariant@0.4; outlineVariant reads
+                          // equivalent here and keeps it visible without
+                          // glaring on the dark surface.
                           color: Theme.of(context).colorScheme.outlineVariant,
                           borderRadius: BorderRadius.circular(2),
                         ),
@@ -646,9 +648,11 @@ class _SeekControlState extends State<_SeekControl> {
             SliderTheme(
               data: SliderThemeData(
                 activeTrackColor: Theme.of(context).colorScheme.primary,
-                // B8 grey sweep: the slider track is track/divider material
-                // (was Colors.grey[300] — near-invisible against the dark
-                // surface).
+                // B8 grey sweep: was Colors.grey[300] (near-invisible on
+                // dark). Deliberate deviation from Flutter's M3 slider
+                // default (surfaceContainerHighest): on this scheme's
+                // #121212 surface override that is near-black; outlineVariant
+                // measures luma ~70 over surface ~18 — visible in both schemes.
                 inactiveTrackColor: Theme.of(context).colorScheme.outlineVariant,
                 thumbColor: Theme.of(context).colorScheme.primary,
                 overlayColor:

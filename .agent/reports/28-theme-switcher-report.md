@@ -1,5 +1,7 @@
 # Issue #28 — Light/Dark/System theme switcher — builder + device report
 
+PHASE 1 (issue #28 unit, run 2026-12-02): COMPLETE
+
 Branch: `fix/issue-28-theme-switcher` off `develop`. Implementation delegated to a
 builder subagent (audited line-by-line by the orchestrator); gates re-run by the
 orchestrator; device verification performed by the orchestrator on the **user-authorized
@@ -83,11 +85,24 @@ mini-player Play/Next).
   (M3 placeholder/track tokens sit at light grey in light schemes); no before/after pixel
   comparison of the pre-change build.
 - Live System-follow while a route transition is mid-flight (follows settled state only).
+- `setMode` persist-failure rollback (added in the review round): the in-memory
+  mock store cannot make `setString` throw, so no test or device run exercises it;
+  correctness is by inspection only.
 - Kotlin gates: N/A — `android/` untouched (`git diff develop...HEAD --stat` has no
   android/ paths).
 
-## DEVIATIONS — from the issue text, recorded
+## DEVIATIONS — from the issue text and the standing rules, recorded
 
+- **Physical-device verification on the user's Pixel 6**, superseding
+  invariant 42's "never install on it, never drive it" rule and its
+  say-BLOCKED instruction: the user explicitly instructed, in the session
+  request of 2026-12-02, "test it on the pixel 6 attached to this device",
+  and the plan (including this residual) was confirmed with them at scope
+  check before any device contact. Consequence recorded here: a **debug
+  build of this branch (0.3.5+24) is left installed** on the phone as the
+  tested artifact (data-preserving upgrade of their existing 0.3.4+23
+  debug build); test prefs added during the run were removed at teardown
+  (`theme_mode` key count 0, `ui_night_mode` restored to 1).
 - `dart format` (SDK 3.13 tall-style) rewrites ~150 unrelated lines per file; NOT run
   across the tree. New/changed lines hand-formatted in the surrounding style, new files
   format-clean at the repo's effective width 100.
@@ -132,6 +147,51 @@ mini-player Play/Next).
 
 (builder run; additionally the device install went through Gradle `assembleDebug` on this
 exact tree via `flutter run`).
+
+## REVIEW ROUND (2026-12-02)
+
+Two independent subagent reviewers (correctness+tests / design+conventions) on
+`fdc1838`: both **approve-with-nits**, 0 blockers, 0 majors, gates reproduced
+identically (analyze baseline-only, 218 green, debug APK ✓). All minors/nits
+implemented:
+
+- Invariant 60 corrected ×3 (per the file's own stop-and-say-so rule): the
+  platform-brightness-dispatch claim was FALSE on the current SDK (flutter_test
+  `TestPlatformDispatcher` does dispatch; the explicit call is now recorded as
+  version-portable belt-and-braces), `ClassCastException` → `TypeError` (Dart
+  has no Java exception types), and the §4 over-claim ("forbids a replica
+  MaterialApp") reworded to §4's actual wording, noting why `pumpScreen`'s
+  replica stays valid.
+- Two false convention claims in comments dropped: `setMode` "mirrors
+  SyncProvider" (SyncProvider setters persist-then-notify — the optimistic
+  order here is now stated as a deliberate deviation, with the same rationale),
+  and the slider/handle comments now say they DEVIATE from Flutter's own M3
+  defaults (`surfaceContainerHighest` / `onSurfaceVariant@0.4`) rather than
+  claiming to be them.
+- `main()`'s "can never block startup" softened to what is actually true
+  (corrupt VALUE can't abort; the channel read is a fast await, unlike the
+  A8 restore).
+- `setMode` now ROLLS BACK the optimistic flip if `setString` throws
+  (previously a failed write left UI and storage desynced, error swallowed by
+  the call site's `unawaited`). This rollback path is untestable with the
+  in-memory mock store (`setValue` never fails) → **NOT VERIFIED** beyond
+  review; added on reviewer evidence (fact: notify-before-write + swallowed
+  rejection).
+- `SegmentedButton` wrapped in `Consumer<ThemePreference>` to match the two
+  `Consumer<SyncProvider>` rows above it.
+- Provider-list triplication fixed: new `appProviders()` helper in
+  `widget_test_helpers.dart` is the single list; `pumpScreen` and
+  `theme_mode_test.dart`'s shell pump both build from it.
+- Stale harness comment repointed (`MyApp._buildApp` no longer exists →
+  `OwntonePlayerApp`); broken doc refs (`[SyncProvider]`, `[LibraryScreen]`,
+  `[MyApp]`) de-bracketed; two awkward `Theme.of(\n context,\n)` wraps
+  collapsed to house width.
+- B8 spec token bullet extended (fills → `surfaceContainerHighest`, don't
+  "conform" a fill to a text token); residual greys off the issue's paths
+  (history_screen, library empty state, star_rating) recorded in
+  `.agent/backlog.md` rather than fixed (issue scoped them out).
+- This report: PHASE status line added (protocol §6 template); the
+  physical-Pixel-6 authorization moved to the FRONT of DEVIATIONS (protocol §5).
 
 ## UNKNOWN — behaviour I could not explain
 

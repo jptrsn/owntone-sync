@@ -4,9 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:owntone_sync/main.dart';
-import 'package:owntone_sync/presentation/controllers/playback_controller.dart';
-import 'package:owntone_sync/presentation/providers/browse_provider.dart';
-import 'package:owntone_sync/presentation/providers/sync_provider.dart';
 import 'package:owntone_sync/presentation/providers/theme_preference.dart';
 import 'package:owntone_sync/presentation/screens/settings_screen.dart';
 
@@ -27,9 +24,12 @@ import 'widget_test_helpers.dart';
 /// * `MaterialApp` wraps the resolved theme in an `AnimatedTheme` (200 ms)
 ///   — a single `pump` reads a mid-lerp `Theme.of`, so EVERY read here is
 ///   preceded by `pumpAndSettle`.
-/// * `TestPlatformDispatcher.platformBrightnessTestValue` does NOT dispatch
-///   the change itself — `binding.handlePlatformBrightnessChanged()` must
-///   be called or the System mode never re-skins.
+/// * `binding.handlePlatformBrightnessChanged()` is called explicitly after
+///   setting `platformBrightnessTestValue`. The current flutter_test
+///   `TestPlatformDispatcher` setter does dispatch the callback itself, but
+///   on the SDK the sibling implementation ran on it did not — the explicit
+///   call is version-portable belt-and-braces (an extra dispatch is a
+///   harmless no-op rebuild).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -37,7 +37,7 @@ void main() {
 
   /// Pumps the real app shell with a trivial `home`, so the theme contract
   /// is tested against the same `MaterialApp` the app runs — without
-  /// [LibraryScreen]'s providers and database.
+  /// LibraryScreen's providers and database.
   ///
   /// The probe is deliberately NOT `const`: a canonicalised const instance
   /// is identical across re-pumps, and `Element.updateChild`'s identity
@@ -58,7 +58,7 @@ void main() {
 
   /// Pumps [SettingsScreen] as the shell's `home`, with the providers the
   /// screen (and its docked mini player) needs — the same provider set
-  /// production [MyApp] installs.
+  /// production MyApp installs.
   ///
   /// [storedPrefs] seeds the store via `setMockInitialValues` before the
   /// read (the sibling harness's approach). Omit it on a "relaunch" pump to
@@ -74,23 +74,22 @@ void main() {
       mockAppChannels();
       SharedPreferences.setMockInitialValues(storedPrefs);
     }
-    final preference = await ThemePreference.load();
     await tester.pumpWidget(
       MultiProvider(
-        providers: [
-          ChangeNotifierProvider<SyncProvider>(create: (_) => SyncProvider()),
-          ChangeNotifierProvider<BrowseProvider>(create: (_) => BrowseProvider()),
-          Provider<PlaybackController>.value(value: makePlaybackController()),
-          ChangeNotifierProvider<ThemePreference>.value(value: preference),
-        ],
-        child: OwntonePlayerApp(home: SettingsScreen(key: ValueKey('settings-$tag'))),
+        // The shared production provider list (appProviders does a fresh
+        // ThemePreference.load() per pump — that is the "relaunch reads
+        // storage" mechanism; do not hoist the load out of the pump).
+        providers: await appProviders(),
+        child: OwntonePlayerApp(
+          home: SettingsScreen(key: ValueKey('settings-$tag')),
+        ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  /// Live platform brightness flip — TestPlatformDispatcher does not
-  /// dispatch the change callback by itself.
+  /// Live platform brightness flip — explicit dispatch kept for portability
+  /// (see the harness-lessons note in the file header).
   Future<void> setPlatformBrightness(WidgetTester tester, Brightness brightness) async {
     tester.platformDispatcher.platformBrightnessTestValue = brightness;
     tester.binding.handlePlatformBrightnessChanged();
