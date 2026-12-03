@@ -30,6 +30,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -38,11 +39,15 @@ import 'package:owntone_sync/data/repositories/local_database_repository.dart';
 import 'package:owntone_sync/presentation/controllers/playback_controller.dart';
 import 'package:owntone_sync/presentation/providers/browse_provider.dart';
 import 'package:owntone_sync/presentation/providers/sync_provider.dart';
+import 'package:owntone_sync/presentation/providers/theme_preference.dart';
 import 'package:owntone_sync/presentation/services/audio_handler.dart';
 import 'package:owntone_sync/presentation/services/track_uri_resolver.dart';
 
-/// The app's real light theme, copied from `MyApp._buildApp`
+/// The app's real light theme, copied from the `OwntonePlayerApp` shell
 /// (lib/main.dart) so the screens under test lay out as in production.
+/// The theme CONTRACT (themeMode following ThemePreference) is asserted
+/// against the real shell in `test/theme_mode_test.dart` — this copy only
+/// fixes the layout-relevant scheme for other harness consumers.
 ThemeData appLightTheme() {
   return ThemeData(
     useMaterial3: true,
@@ -573,10 +578,36 @@ MockStreamHandlerEventSink? mockAppChannels() {
   return sink;
 }
 
+/// The root provider list production `MyApp` installs (SyncProvider,
+/// BrowseProvider, PlaybackController, ThemePreference — B8) kept in ONE
+/// place. The harness `pumpScreen` and `test/theme_mode_test.dart`'s
+/// shell pump both build from this, so the next root provider is added
+/// once — not drifted into per file. The ThemePreference is loaded from
+/// the mock SharedPreferences the caller installed (mockAppChannels /
+/// setMockInitialValues); a fresh `load()` per pump is what makes the
+/// "kill/relaunch over the same prefs" technique work.
+Future<List<SingleChildWidget>> appProviders({
+  SyncProvider? syncProvider,
+  PlaybackController? controller,
+}) async {
+  return [
+    ChangeNotifierProvider<SyncProvider>(
+      create: (_) => syncProvider ?? SyncProvider(),
+    ),
+    ChangeNotifierProvider<BrowseProvider>(create: (_) => BrowseProvider()),
+    Provider<PlaybackController>.value(
+      value: controller ?? makePlaybackController(),
+    ),
+    ChangeNotifierProvider<ThemePreference>.value(
+      value: await ThemePreference.load(),
+    ),
+  ];
+}
+
 /// Pumps [screen] under the app's real light theme and the real
-/// `SyncProvider` / `BrowseProvider` / `PlaybackController`, with the screen
-/// pushed via the Navigator above a simple home route so a real back button
-/// exists.
+/// `SyncProvider` / `BrowseProvider` / `PlaybackController` /
+/// `ThemePreference` (via [appProviders]), with the screen pushed via the
+/// Navigator above a simple home route so a real back button exists.
 ///
 /// [ready] is the finder that proves the screen has loaded (typically the
 /// header's track-count meta): the loop pumps through the route transition
@@ -594,16 +625,9 @@ Future<void> pumpScreen(
   required Finder ready,
   SyncProvider? syncProvider,
 }) async {
-  final controller = makePlaybackController();
   await tester.pumpWidget(
     MultiProvider(
-      providers: [
-        ChangeNotifierProvider<SyncProvider>(
-          create: (_) => syncProvider ?? SyncProvider(),
-        ),
-        ChangeNotifierProvider<BrowseProvider>(create: (_) => BrowseProvider()),
-        Provider<PlaybackController>.value(value: controller),
-      ],
+      providers: await appProviders(syncProvider: syncProvider),
       child: MaterialApp(
         title: 'Owntone Player',
         theme: appLightTheme(),

@@ -351,7 +351,12 @@ class _SyncScreenState extends State<SyncScreen> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     offlineSyncRefusal,
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    // B8 grey sweep: was const Colors.grey (fixed mid-grey,
+                    // low contrast on the dark surface).
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
             ],
@@ -365,7 +370,9 @@ class _SyncScreenState extends State<SyncScreen> {
                   Icon(
                     Icons.queue_music,
                     size: 16,
-                    color: Colors.grey[600],
+                    // B8 grey sweep: was Colors.grey[600] (dark-surface
+                    // legibility).
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -375,9 +382,11 @@ class _SyncScreenState extends State<SyncScreen> {
                               '${_pendingEventCount! == 1 ? '' : 's'} '
                               'waiting to sync'
                           : 'No playback events waiting to sync',
-                      style: const TextStyle(
+                      // B8 grey sweep: same-class sibling of the offline
+                      // refusal line above (was const Colors.grey).
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -450,11 +459,15 @@ class _SyncScreenState extends State<SyncScreen> {
                     return CheckboxListTile(
                       title: Text(
                         playlist.name,
+                        // B8 grey sweep: the offline (cached-list) rows are
+                        // same-class siblings of the grey lines above —
+                        // scheme-derived so the dimming reads on dark too.
                         style: live
                             ? null
-                            : const TextStyle(
+                            : TextStyle(
                                 fontStyle: FontStyle.italic,
-                                color: Colors.grey,
+                                color: Theme.of(context).colorScheme
+                                    .onSurfaceVariant,
                               ),
                       ),
                       subtitle: Text(
@@ -463,7 +476,10 @@ class _SyncScreenState extends State<SyncScreen> {
                             : '${playlist.itemCount} tracks (offline)',
                         style: live
                             ? null
-                            : const TextStyle(color: Colors.grey),
+                            : TextStyle(
+                                color: Theme.of(context).colorScheme
+                                    .onSurfaceVariant,
+                              ),
                       ),
                       value: isSelected,
                       onChanged: provider.isSyncing

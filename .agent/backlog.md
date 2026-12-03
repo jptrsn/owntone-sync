@@ -240,6 +240,20 @@ of that code — expect to be testing both at once.
 Low urgency: reaching it requires deliberately changing to a different server
 and choosing to start fresh.
 
+## Residual fixed greys off the B8 swept paths
+
+Issue #28's dark-legibility sweep covered exactly the paths the issue
+enumerated (library_rows, player_screen, sync_screen — done in PR #29).
+`grep Colors.grey lib/` still shows fixed greys on paths the issue did not
+name: `history_screen.dart` (rows/captions), the `library_screen.dart`
+empty-state, and the unlit `star_rating.dart` parameter.
+
+Spot-checked during the #28 review: `grey[600]`-ish on the dark
+`#121212` surface sits near the legibility threshold — usable, not urgent
+(this is why they are backlog, not a defect). If a dark-mode audit is ever
+promoted from the backlog, sweep these with the same token mapping
+(text → `onSurfaceVariant`, track/fill → container/outline tokens).
+
 ## Unexplained app process death during an airplane-mode cycle
 
 Observed once during Phase U0 verification (2026-10-08): the app process died
