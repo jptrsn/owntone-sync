@@ -193,6 +193,33 @@ implemented:
 - This report: PHASE status line added (protocol §6 template); the
   physical-Pixel-6 authorization moved to the FRONT of DEVIATIONS (protocol §5).
 
+## VERIFICATION ROUND (2026-12-02, d2ab6f5)
+
+The review round's Flutter claims were independently verified (user
+instruction): via **docs-mcp** (`flutter_api`) where indexed — MaterialApp
+wraps `AnimatedTheme` (`themeAnimationDuration = kThemeAnimationDuration`),
+`themeMode` defaults to `ThemeMode.system` ✓ — and via the **local Flutter
+3.47.9 SDK source** where the index has no page (TestPlatformDispatcher,
+SliderThemeData: `read_page` → not in store; the SDK tree the gates compile
+against is the stronger instrument anyway):
+
+- `flutter_test/src/window.dart:371-374` — the `platformBrightnessTestValue`
+  setter fires `onPlatformBrightnessChanged?.call()`: invariant 60's
+  corrected belt-and-braces framing is TRUE.
+- `material/slider.dart:2204` — `_SliderDefaultsM3.inactiveTrackColor =>
+  _colors.surfaceContainerHighest` (+ doc at :452): the slider comment's
+  deviation claim is TRUE.
+- `material/bottom_sheet.dart:1505` — the handle default resolves to PLAIN
+  `onSurfaceVariant`; the '@0.4' alpha exists only in Flutter's own doc
+  text (:136) — our comment was corrected to match the code, not the doc.
+- Re-review nit 1 fixed: `pumpScreen`'s doc block restored to its true
+  owner (appProviders had absorbed its `[ready]`/`[syncProvider]` refs).
+- Re-review nit 2 (double `setString` failure rollback corner) left as
+  recorded: needs two interleaved failing channel writes; mock cannot
+  trigger; single failure always ends consistent.
+
+Gates after the round: analyze = baseline info only; `flutter test` 218/218.
+
 ## UNKNOWN — behaviour I could not explain
 
 - none outstanding. (First screencap was 100% black — explained and verified:
