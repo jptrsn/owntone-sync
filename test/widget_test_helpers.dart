@@ -578,21 +578,6 @@ MockStreamHandlerEventSink? mockAppChannels() {
   return sink;
 }
 
-/// Pumps [screen] under the app's real light theme and the real
-/// `SyncProvider` / `BrowseProvider` / `PlaybackController`, with the screen
-/// pushed via the Navigator above a simple home route so a real back button
-/// exists.
-///
-/// [ready] is the finder that proves the screen has loaded (typically the
-/// header's track-count meta): the loop pumps through the route transition
-/// and until it appears, then settles the 300 ms transition so the header
-/// is at rest when geometry is measured.
-///
-/// [syncProvider] overrides the provider the tree watches (Unit C,
-/// widget-test-task.md): the Sync screen seam needs a provider whose Dio is
-/// injected with an interceptor, which the constructor-only
-/// `SyncProvider()` cannot produce. When provided, the tree disposes it
-/// like any other provider.
 /// The root provider list production `MyApp` installs (SyncProvider,
 /// BrowseProvider, PlaybackController, ThemePreference — B8) kept in ONE
 /// place. The harness `pumpScreen` and `test/theme_mode_test.dart`'s
@@ -619,6 +604,21 @@ Future<List<SingleChildWidget>> appProviders({
   ];
 }
 
+/// Pumps [screen] under the app's real light theme and the real
+/// `SyncProvider` / `BrowseProvider` / `PlaybackController` /
+/// `ThemePreference` (via [appProviders]), with the screen pushed via the
+/// Navigator above a simple home route so a real back button exists.
+///
+/// [ready] is the finder that proves the screen has loaded (typically the
+/// header's track-count meta): the loop pumps through the route transition
+/// and until it appears, then settles the 300 ms transition so the header
+/// is at rest when geometry is measured.
+///
+/// [syncProvider] overrides the provider the tree watches (Unit C,
+/// widget-test-task.md): the Sync screen seam needs a provider whose Dio is
+/// injected with an interceptor, which the constructor-only
+/// `SyncProvider()` cannot produce. When provided, the tree disposes it
+/// like any other provider.
 Future<void> pumpScreen(
   WidgetTester tester,
   Widget screen, {

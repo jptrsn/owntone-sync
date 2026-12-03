@@ -220,9 +220,11 @@ class _NowPlayingSheetState extends State<NowPlayingSheet> {
                         height: 4,
                         decoration: BoxDecoration(
                           // B8 grey sweep: was Colors.grey[400]. Flutter's
-                          // M3 BottomSheet handle defaults to
-                          // onSurfaceVariant@0.4; outlineVariant reads
-                          // equivalent here and keeps it visible without
+                          // M3 BottomSheet handle default resolves to plain
+                          // colorScheme.onSurfaceVariant (its doc mentions
+                          // @0.4 but the code path — _BottomSheetDefaultsM3
+                          // .dragHandleColor — carries no alpha); outlineVariant
+                          // reads equivalent here and keeps it visible without
                           // glaring on the dark surface.
                           color: Theme.of(context).colorScheme.outlineVariant,
                           borderRadius: BorderRadius.circular(2),
