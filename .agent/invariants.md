@@ -793,11 +793,12 @@ and each `updateProgress` passes `trackTitles[trackId] ?: "Track $trackId"`.
 **WHY:** the progress line was `"Track $trackId"` — a bare numeric id — and
 the user asked for the title (2026-12-17; report
 `sync-progress-track-title-report.md`). The lookup is one chunked local
-query, not one `getTrack` per group (invariant 30's scope rule: no per-track
-extra work), and it is wrapped in try/catch because a title-lookup failure
-must not fail the event upload — the per-track `?: "Track $trackId"`
-fallback also covers tracks whose local row is gone but whose events are
-still pending (invariant 27/30).
+query, not one `getTrack` per group: invariant 30's no-per-track-extra-work
+rule is about HTTP (this adds none), but the same shape applies to local
+I/O — one batched call, not N. It is wrapped in try/catch because a
+title-lookup failure must not fail the event upload — the per-track
+`?: "Track $trackId"` fallback also covers tracks whose local row is gone
+but whose events are still pending (invariant 27/30).
 
 **BREAKS IF UNDONE:** "tidying" the `getTracksByIds` call away (it looks
 like redundant I/O for a cosmetic string) re-arms the bare-id line for every
