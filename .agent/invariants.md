@@ -38,7 +38,8 @@ never a skip · 13 the user-intent signal · 14 the position stream is the clock
 30 rating reconciliation scope · 39 **classify by type + errno only, never
 message text** · 43 **the manual-sync guard blocks only a probed `offline`** ·
 52 **the launch probe reports `pending`; a queued sync still gets a
-subscriber**
+subscriber** · 61 **the events-phase progress line carries the resolved
+track title**
 
 **UI** — 16 `PlayerScaffold` docks by layout, never overlay · 17 where the A9
 notice is hosted · 20 `ScaffoldMessenger` is a hub · 21 album identity ·
@@ -780,6 +781,34 @@ re-probe, so its completion is dropped until the next cold launch's
 `reloadAll()` self-heals it. Rare and self-limiting; a resume-time refresh
 (option b in the blockers entry) would close it but needs a silent-reload
 variant of `loadData`/`reloadAll`, a UX decision, not a one-liner.
+
+---
+
+### 61. The events-phase progress line carries the resolved track title, not the bare id
+
+`BackgroundSyncWorker.syncEvents` resolves titles for the whole event batch
+in **one** `dbHelper.getTracksByIds(...)` call before the per-track loop,
+and each `updateProgress` passes `trackTitles[trackId] ?: "Track $trackId"`.
+
+**WHY:** the progress line was `"Track $trackId"` — a bare numeric id — and
+the user asked for the title (2026-12-17; report
+`sync-progress-track-title-report.md`). The lookup is one chunked local
+query, not one `getTrack` per group: invariant 30's no-per-track-extra-work
+rule is about HTTP (this adds none), but the same shape applies to local
+I/O — one batched call, not N. It is wrapped in try/catch because a
+title-lookup failure must not fail the event upload — the per-track
+`?: "Track $trackId"` fallback also covers tracks whose local row is gone
+but whose events are still pending (invariant 27/30).
+
+**BREAKS IF UNDONE:** "tidying" the `getTracksByIds` call away (it looks
+like redundant I/O for a cosmetic string) re-arms the bare-id line for every
+sync with queued events; dropping the try/catch lets a DB hiccup during the
+events phase take the whole batch down to ids (or worse, surface as an
+upload failure); deleting the fallback strands orphaned events with a null
+subtitle. Device-verified 2026-12-17 on the user's Pixel 6: a real sync of
+35 queued events showed the title line per group — "Acousticon Theme" at
+group 9/34 and "Black Ice" at 27/34, each matching that group's own
+`synced_tracks` row (frame + log cross-check in the report).
 
 ---
 

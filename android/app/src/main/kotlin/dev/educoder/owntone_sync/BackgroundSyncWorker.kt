@@ -1185,6 +1185,20 @@ class BackgroundSyncWorker(
 
         // Group events by track_id
         val eventsByTrack = unsyncedEvents.groupBy { it.trackId }
+
+        // Resolve the progress line's title once for the whole batch. A
+        // lookup failure must not fail the event upload - fall back to the
+        // bare track id for anything that cannot be resolved, which also
+        // covers tracks whose local row is gone but whose events are still
+        // pending (invariant 27: the server library is in external flux).
+        val trackTitles = try {
+            dbHelper.getTracksByIds(eventsByTrack.keys.toList())
+                .mapValues { it.value.title }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to look up track titles for progress: ${e.message}")
+            emptyMap()
+        }
+
         var totalEventsSynced = 0
         var totalPlaysSynced = 0
         var totalSkipsSynced = 0
@@ -1200,7 +1214,7 @@ class BackgroundSyncWorker(
                 "Syncing playback events",
                 0, 1,
                 trackIndex, eventsByTrack.size,
-                "Track $trackId",
+                trackTitles[trackId] ?: "Track $trackId",
                 trackIndex.toDouble() / eventsByTrack.size
             )
 
